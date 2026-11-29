@@ -25,6 +25,29 @@ canvas {
   display: block;
 }
 
+/* Grid backgrounds defined outside @layer so Tailwind never purges them */
+.canvas-stage {
+  background-color: #e2e8f0;
+}
+
+.grid-mode-line {
+  background-image:
+    linear-gradient(rgba(71, 85, 105, 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(71, 85, 105, 0.22) 1px, transparent 1px),
+    linear-gradient(rgba(71, 85, 105, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(71, 85, 105, 0.12) 1px, transparent 1px);
+  background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+}
+
+.grid-mode-dot {
+  background-image: radial-gradient(circle, rgba(71, 85, 105, 0.45) 1.5px, transparent 1.5px);
+  background-size: 20px 20px;
+}
+
+.grid-mode-none {
+  background-image: none !important;
+}
+
 @layer components {
   .shape-tile {
     @apply grid aspect-square place-items-center rounded border border-slate-300 bg-white text-slate-600 shadow-sm transition hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700;
@@ -36,28 +59,6 @@ canvas {
 
   .sample-row {
     @apply flex h-10 w-full items-center gap-3 rounded border border-slate-200 bg-white px-3 text-left text-sm font-medium text-slate-700 hover:border-blue-300 hover:bg-blue-50;
-  }
-
-  .canvas-stage {
-    background-color: #eef2f6;
-  }
-
-  .grid-mode-line {
-    background-image:
-      linear-gradient(rgba(100, 116, 139, 0.18) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(100, 116, 139, 0.18) 1px, transparent 1px),
-      linear-gradient(rgba(100, 116, 139, 0.08) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(100, 116, 139, 0.08) 1px, transparent 1px);
-    background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
-  }
-
-  .grid-mode-dot {
-    background-image: radial-gradient(circle, rgba(71, 85, 105, 0.35) 1px, transparent 1px);
-    background-size: 18px 18px;
-  }
-
-  .grid-mode-none {
-    background-image: none;
   }
 
   .control-row {
