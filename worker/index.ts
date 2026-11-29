@@ -13,18 +13,17 @@ interface KVNamespace {
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
 }
 
+interface Fetcher {
+  fetch(request: Request): Promise<Response>;
+}
+
 interface Env {
+  ASSETS: Fetcher;
   GEMINI_API_KEY?: string;
   RATE_LIMIT_DB?: D1Database;
   RATE_LIMIT_KV?: KVNamespace;
   MAX_FREE_ATTEMPTS_PER_IP?: string;
   RATE_LIMIT_WINDOW_HOURS?: string;
-}
-
-interface EventContext {
-  request: Request;
-  env: Env;
-  params: { path?: string | string[] };
 }
 
 const ALLOWED_MODELS = new Set([
@@ -249,18 +248,13 @@ async function incrementQuota(env: Env, ipHash: string): Promise<void> {
   }
 }
 
-export async function onRequest(context: EventContext): Promise<Response> {
-  const { request, env, params } = context;
-
-  // Enforce same-origin when Origin header is present
+async function handleGeminiProxy(request: Request, env: Env, subPath: string): Promise<Response> {
   const origin = request.headers.get('Origin');
   const expectedOrigin = new URL(request.url).origin;
   if (origin && origin !== expectedOrigin) {
     return jsonResponse({ error: { code: 403, message: 'Cross-origin requests are not allowed.' } }, 403);
   }
 
-  const segments = Array.isArray(params.path) ? params.path : params.path ? [params.path] : [];
-  const subPath = segments.join('/');
   const apiKey = env.GEMINI_API_KEY?.trim() || '';
 
   // Read-only health/quota check (does not consume the IP's generation attempt)
@@ -292,7 +286,6 @@ export async function onRequest(context: EventContext): Promise<Response> {
     );
   }
 
-  // Strictly restrict to v1beta/models/<allowed-model>:generateContent
   const match = subPath.match(/^v1beta\/models\/([a-zA-Z0-9._-]+):generateContent$/);
   if (!match) {
     return jsonResponse({ error: { code: 404, message: 'Unsupported Gemini endpoint.' } }, 404);
@@ -306,7 +299,6 @@ export async function onRequest(context: EventContext): Promise<Response> {
     );
   }
 
-  // Guard against oversized payloads
   const rawBody = await request.text();
   if (new TextEncoder().encode(rawBody).length > MAX_BODY_BYTES) {
     return jsonResponse(
@@ -324,7 +316,6 @@ export async function onRequest(context: EventContext): Promise<Response> {
     return jsonResponse({ error: { code: 400, message: 'Invalid JSON request body.' } }, 400);
   }
 
-  // Check per-IP rate limit before calling Gemini
   const ipHash = await hashIp(getClientIp(request));
   const quota = await checkQuota(env, ipHash);
   if (!quota.allowed) {
@@ -342,7 +333,6 @@ export async function onRequest(context: EventContext): Promise<Response> {
     );
   }
 
-  // Try requested model then fallback models server-side so transient 503/404 doesn't waste the user's 1 attempt
   const modelsToTry = Array.from(new Set([requestedModel, ...SERVER_FALLBACK_MODELS]));
   let lastStatus = 502;
   let lastPayload: unknown = { error: { code: 502, message: 'Upstream Gemini request failed.' } };
@@ -369,7 +359,6 @@ export async function onRequest(context: EventContext): Promise<Response> {
     }
 
     if (upstream.ok) {
-      // Only consume the IP's free attempt once a diagram response succeeds
       await incrementQuota(env, ipHash);
       return jsonResponse(parsedUpstream, 200);
     }
@@ -377,7 +366,6 @@ export async function onRequest(context: EventContext): Promise<Response> {
     lastStatus = upstream.status;
     lastPayload = parsedUpstream;
 
-    // Don't retry on client/auth errors
     if (upstream.status === 400 || upstream.status === 401 || upstream.status === 403) {
       break;
     }
@@ -385,3 +373,16 @@ export async function onRequest(context: EventContext): Promise<Response> {
 
   return jsonResponse(lastPayload, lastStatus);
 }
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/api/gemini' || url.pathname.startsWith('/api/gemini/')) {
+      const subPath = url.pathname.replace(/^\/api\/gemini\/?/, '');
+      return handleGeminiProxy(request, env, subPath);
+    }
+
+    return env.ASSETS.fetch(request);
+  }
+};

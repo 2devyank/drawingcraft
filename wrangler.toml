@@ -1,6 +1,12 @@
-name = "diagramcraft"
+name = "drawingcraft"
+main = "worker/index.ts"
 compatibility_date = "2026-11-01"
-pages_build_output_dir = "dist"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+not_found_handling = "single-page-application"
 
 [vars]
 # Free demo limit: max successful AI diagram generations per IP within window
@@ -11,7 +17,7 @@ RATE_LIMIT_WINDOW_HOURS = "24"
 # Recommended for global per-IP enforcement on Cloudflare Free tier (100k writes/day):
 # 1. Run: npx wrangler d1 create diagramcraft-ratelimit
 # 2. Run: npx wrangler d1 execute diagramcraft-ratelimit --remote --file=schema.sql
-# 3. Uncomment and paste your database_id below (or bind RATE_LIMIT_DB in Cloudflare Pages Settings):
+# 3. Uncomment and paste your database_id below (or bind RATE_LIMIT_DB in Cloudflare Workers Settings):
 # [[d1_databases]]
 # binding = "RATE_LIMIT_DB"
 # database_name = "diagramcraft-ratelimit"
