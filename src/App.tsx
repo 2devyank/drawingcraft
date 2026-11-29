@@ -868,7 +868,7 @@ export function App() {
     setIsUnsaved(false);
   }, [project.title, recordCanvasState]);
 
-  // High-fidelity image export (independent of user zoom or panning)
+  // High-fidelity image export (independent of user zoom or panning, including paper grid)
   const exportImage = useCallback(
     (format: 'png' | 'jpeg') => {
       const canvas = canvasRef.current;
@@ -877,6 +877,7 @@ export function App() {
       const prevZoom = canvas.getZoom();
       const prevVpt = canvas.viewportTransform ? [...canvas.viewportTransform] : [1, 0, 0, 1, 0, 0];
       const prevBg = canvas.backgroundColor;
+      const multiplier = 2;
 
       // Ensure underlying bitmap buffer resolution matches exact paper resolution
       canvas.setDimensions({
@@ -885,14 +886,67 @@ export function App() {
       });
       canvas.setZoom(1);
       canvas.viewportTransform = [1, 0, 0, 1, 0, 0];
-      canvas.backgroundColor = activeSettings.background;
+      canvas.backgroundColor = 'transparent';
       canvas.renderAll();
 
-      const dataUrl = canvas.toDataURL({
-        format,
-        quality: 0.95,
-        multiplier: 2
-      });
+      const fgCanvas = canvas.toCanvasElement(multiplier);
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = activeSettings.width * multiplier;
+      exportCanvas.height = activeSettings.height * multiplier;
+
+      const ctx = exportCanvas.getContext('2d');
+      let dataUrl: string;
+
+      if (ctx) {
+        // 1. Paint solid paper background
+        ctx.fillStyle = activeSettings.background;
+        ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+
+        // 2. Paint active grid overlay matching styles.css
+        ctx.save();
+        ctx.scale(multiplier, multiplier);
+
+        if (activeSettings.gridMode === 'line') {
+          ctx.fillStyle = 'rgba(71, 85, 105, 0.12)';
+          for (let x = 0; x < activeSettings.width; x += 16) {
+            ctx.fillRect(x, 0, 1, activeSettings.height);
+          }
+          for (let y = 0; y < activeSettings.height; y += 16) {
+            ctx.fillRect(0, y, activeSettings.width, 1);
+          }
+
+          ctx.fillStyle = 'rgba(71, 85, 105, 0.22)';
+          for (let x = 0; x < activeSettings.width; x += 80) {
+            ctx.fillRect(x, 0, 1, activeSettings.height);
+          }
+          for (let y = 0; y < activeSettings.height; y += 80) {
+            ctx.fillRect(0, y, activeSettings.width, 1);
+          }
+        } else if (activeSettings.gridMode === 'dot') {
+          ctx.fillStyle = 'rgba(71, 85, 105, 0.45)';
+          for (let x = 10; x < activeSettings.width; x += 20) {
+            for (let y = 10; y < activeSettings.height; y += 20) {
+              ctx.beginPath();
+              ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        ctx.restore();
+
+        // 3. Composite transparent Fabric diagram layer on top
+        ctx.drawImage(fgCanvas, 0, 0);
+        dataUrl = exportCanvas.toDataURL(format === 'jpeg' ? 'image/jpeg' : 'image/png', 0.95);
+      } else {
+        canvas.backgroundColor = activeSettings.background;
+        canvas.renderAll();
+        dataUrl = canvas.toDataURL({
+          format,
+          quality: 0.95,
+          multiplier
+        });
+      }
 
       // Restore active viewport state
       canvas.setDimensions({
@@ -909,7 +963,7 @@ export function App() {
         dataUrl
       );
     },
-    [activePage.name, activeSettings.background, activeSettings.height, activeSettings.width]
+    [activePage.name, activeSettings.background, activeSettings.gridMode, activeSettings.height, activeSettings.width]
   );
 
   const exportSvg = useCallback(() => {
@@ -927,11 +981,40 @@ export function App() {
     canvas.viewportTransform = [1, 0, 0, 1, 0, 0];
     canvas.renderAll();
 
-    const svgData = canvas.toSVG({
+    let svgData = canvas.toSVG({
       width: `${activeSettings.width}px`,
       height: `${activeSettings.height}px`,
       viewBox: { x: 0, y: 0, width: activeSettings.width, height: activeSettings.height }
     });
+
+    // Inject paper background & active grid pattern behind Fabric SVG shapes
+    const bgHex = activeSettings.background.replace(/"/g, '');
+    let gridOverlayMarkup = `<rect width="100%" height="100%" fill="${bgHex}" />`;
+    if (activeSettings.gridMode === 'line') {
+      gridOverlayMarkup = `
+<defs>
+  <pattern id="dc-grid-minor" width="16" height="16" patternUnits="userSpaceOnUse">
+    <path d="M 16 0 L 0 0 0 16" fill="none" stroke="rgba(71, 85, 105, 0.12)" stroke-width="1" />
+  </pattern>
+  <pattern id="dc-grid-major" width="80" height="80" patternUnits="userSpaceOnUse">
+    <rect width="80" height="80" fill="url(#dc-grid-minor)" />
+    <path d="M 80 0 L 0 0 0 80" fill="none" stroke="rgba(71, 85, 105, 0.22)" stroke-width="1" />
+  </pattern>
+</defs>
+<rect width="100%" height="100%" fill="${bgHex}" />
+<rect width="100%" height="100%" fill="url(#dc-grid-major)" />`;
+    } else if (activeSettings.gridMode === 'dot') {
+      gridOverlayMarkup = `
+<defs>
+  <pattern id="dc-grid-dot" width="20" height="20" patternUnits="userSpaceOnUse">
+    <circle cx="10" cy="10" r="1.5" fill="rgba(71, 85, 105, 0.45)" />
+  </pattern>
+</defs>
+<rect width="100%" height="100%" fill="${bgHex}" />
+<rect width="100%" height="100%" fill="url(#dc-grid-dot)" />`;
+    }
+
+    svgData = svgData.replace(/(<svg\b[^>]*>)/i, `$1${gridOverlayMarkup}`);
 
     canvas.setDimensions({
       width: Math.round(activeSettings.width * prevZoom),
@@ -942,7 +1025,7 @@ export function App() {
     canvas.renderAll();
 
     downloadBlob(`${activePage.name.replace(/\s+/g, '-').toLowerCase()}.svg`, 'image/svg+xml', svgData);
-  }, [activePage.name, activeSettings.height, activeSettings.width]);
+  }, [activePage.name, activeSettings.background, activeSettings.gridMode, activeSettings.height, activeSettings.width]);
 
   const handleImportSuccess = useCallback(
     (imported: DiagramProject) => {

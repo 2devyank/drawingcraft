@@ -325,7 +325,7 @@ async function handleGeminiProxy(request: Request, env: Env, subPath: string): P
         error: {
           code: 429,
           status: 'RATE_LIMITED',
-          message: `Free AI demo limit reached (${quota.maxAttempts} attempt per IP). Add your own Gemini API key in Settings or use Offline Templates.`
+          message: `Free AI demo limit reached (${quota.maxAttempts} attempt per IP). Add your own Gemini API key in Settings to continue.`
         }
       },
       429,

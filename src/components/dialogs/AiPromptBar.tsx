@@ -17,7 +17,6 @@ import {
   normalizeGeminiModel,
   testGeminiConnection,
   generateDiagramWithGemini,
-  generateFallbackDiagram,
   buildFabricObjectsFromAiGraph
 } from '../../services/aiDiagramService';
 import type * as fabric from 'fabric';
@@ -119,15 +118,6 @@ export function AiPromptBar({
     }
   };
 
-  const handleGenerateFallback = () => {
-    const targetPrompt = prompt.trim() || 'Process Workflow';
-    const graph = generateFallbackDiagram(targetPrompt);
-    const objects = buildFabricObjectsFromAiGraph(graph, canvasCenter.x, canvasCenter.y);
-    onInsertObjects(objects);
-    setPrompt('');
-    onClose();
-  };
-
   const handleSaveKey = () => {
     const cleanedKey = tempKey.trim();
     const chosenModel = getEffectiveModel();
@@ -221,18 +211,9 @@ export function AiPromptBar({
 
         {/* Error message */}
         {error && (
-          <div className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-rose-50 text-rose-700 text-xs border-b border-rose-100">
-            <div className="flex items-start gap-2">
-              <AlertCircle size={16} className="shrink-0 text-rose-500 mt-0.5" />
-              <span>{error}</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleGenerateFallback}
-              className="shrink-0 rounded-lg bg-rose-600 hover:bg-rose-700 px-2.5 py-1 text-[11px] font-semibold text-white transition self-end sm:self-auto"
-            >
-              Use Offline Template
-            </button>
+          <div className="px-5 py-3 flex items-start gap-2 bg-rose-50 text-rose-700 text-xs border-b border-rose-100">
+            <AlertCircle size={16} className="shrink-0 text-rose-500 mt-0.5" />
+            <span>{error}</span>
           </div>
         )}
 

@@ -170,7 +170,7 @@ export async function testGeminiConnection(
         message:
           data.remaining > 0
             ? `Proxy ready (${data.remaining}/${data.maxAttempts} free AI try left for your IP) in ${latencyMs}ms`
-            : `Proxy connected, but free IP limit reached (0/${data.maxAttempts} left). Enter your own key or use Offline Templates.`
+            : `Proxy connected, but free IP limit reached (0/${data.maxAttempts} left). Enter your own Gemini API key below to continue.`
       };
     }
 
@@ -308,82 +308,8 @@ export async function generateDiagramWithGemini(
   }
 
   throw new Error(
-    `Gemini API Error: ${lastErrorMessage}. Check your API key in Settings or click 'Use Offline Template'.`
+    `Gemini API Error: ${lastErrorMessage}. Please check your Gemini API key in Settings or try again shortly.`
   );
-}
-
-export function generateFallbackDiagram(prompt: string, _reason?: string): AiDiagramGraph {
-  const p = prompt.toLowerCase();
-
-  if (p.includes('microservice') || p.includes('arch') || p.includes('backend') || p.includes('cloud')) {
-    return {
-      title: 'Microservices Architecture',
-      layoutDirection: 'TB',
-      nodes: [
-        { id: 'client', type: 'roundRect', label: 'Client (Web & Mobile)', fill: '#eff6ff', stroke: '#3b82f6' },
-        { id: 'gateway', type: 'rect', label: 'API Gateway', fill: '#f8fafc', stroke: '#475569' },
-        { id: 'auth', type: 'rect', label: 'Auth Service', fill: '#fef3c7', stroke: '#d97706' },
-        { id: 'orders', type: 'rect', label: 'Order Service', fill: '#f0fdf4', stroke: '#16a34a' },
-        { id: 'products', type: 'rect', label: 'Product Service', fill: '#f0fdf4', stroke: '#16a34a' },
-        { id: 'db', type: 'cylinder', label: 'Main Database (PostgreSQL)', fill: '#fdf2f8', stroke: '#db2777' },
-        { id: 'cache', type: 'cylinder', label: 'Redis Cache', fill: '#fef2f2', stroke: '#dc2626' }
-      ],
-      edges: [
-        { from: 'client', to: 'gateway', label: 'HTTPS / REST' },
-        { from: 'gateway', to: 'auth', label: 'Validate Token' },
-        { from: 'gateway', to: 'orders', label: 'Place Order' },
-        { from: 'gateway', to: 'products', label: 'Query Catalog' },
-        { from: 'orders', to: 'db' },
-        { from: 'products', to: 'cache' }
-      ]
-    };
-  }
-
-  if (p.includes('auth') || p.includes('login') || p.includes('signup') || p.includes('user')) {
-    return {
-      title: 'User Authentication Flow',
-      layoutDirection: 'TB',
-      nodes: [
-        { id: 'start', type: 'roundRect', label: 'User submits credentials', fill: '#eff6ff', stroke: '#3b82f6' },
-        { id: 'validate', type: 'diamond', label: 'Valid credentials?', fill: '#fef3c7', stroke: '#d97706' },
-        { id: '2fa_check', type: 'diamond', label: '2FA Enabled?', fill: '#fef3c7', stroke: '#d97706' },
-        { id: 'send_otp', type: 'rect', label: 'Send OTP via SMS/App', fill: '#f8fafc', stroke: '#475569' },
-        { id: 'generate_jwt', type: 'rect', label: 'Generate JWT & Session', fill: '#f0fdf4', stroke: '#16a34a' },
-        { id: 'error', type: 'roundRect', label: 'Show Error Message', fill: '#fef2f2', stroke: '#dc2626' },
-        { id: 'dashboard', type: 'roundRect', label: 'Redirect to Dashboard', fill: '#f0fdf4', stroke: '#16a34a' }
-      ],
-      edges: [
-        { from: 'start', to: 'validate' },
-        { from: 'validate', to: '2fa_check', label: 'Yes' },
-        { from: 'validate', to: 'error', label: 'No' },
-        { from: '2fa_check', to: 'send_otp', label: 'Yes' },
-        { from: '2fa_check', to: 'generate_jwt', label: 'No' },
-        { from: 'send_otp', to: 'generate_jwt', label: 'Verified' },
-        { from: 'generate_jwt', to: 'dashboard' }
-      ]
-    };
-  }
-
-  // Generic process flowchart
-  return {
-    title: 'Process Workflow',
-    layoutDirection: 'TB',
-    nodes: [
-      { id: 'start', type: 'roundRect', label: 'Start Request', fill: '#eff6ff', stroke: '#3b82f6' },
-      { id: 'process', type: 'rect', label: 'Process Data', fill: '#f8fafc', stroke: '#475569' },
-      { id: 'decision', type: 'diamond', label: 'Criteria Met?', fill: '#fef3c7', stroke: '#d97706' },
-      { id: 'save', type: 'cylinder', label: 'Save Record', fill: '#f0fdf4', stroke: '#16a34a' },
-      { id: 'reject', type: 'roundRect', label: 'Log Failure', fill: '#fef2f2', stroke: '#dc2626' },
-      { id: 'complete', type: 'roundRect', label: 'Complete & Notify', fill: '#f0fdf4', stroke: '#16a34a' }
-    ],
-    edges: [
-      { from: 'start', to: 'process' },
-      { from: 'process', to: 'decision' },
-      { from: 'decision', to: 'save', label: 'Yes' },
-      { from: 'decision', to: 'reject', label: 'No' },
-      { from: 'save', to: 'complete' }
-    ]
-  };
 }
 
 /**
